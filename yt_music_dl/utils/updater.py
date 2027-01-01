@@ -1,10 +1,11 @@
 import json
 import urllib.request
 from typing import Optional, Tuple
+
 from rich.panel import Panel
 
-from yt_music_dl.version import __version__
 from yt_music_dl.utils.system import console
+from yt_music_dl.version import __version__
 
 
 def parse_version(ver_str: str) -> Tuple[int, ...]:
@@ -40,7 +41,7 @@ def check_for_updates(package_name: str = "dus-yt-music-dl", timeout: float = 1.
     return None
 
 
-def display_update_notification(latest_version: str):
+def display_update_notification(latest_version: str | None) -> None:
     """Renders a stylish, professional update notification panel."""
     if not latest_version:
         return

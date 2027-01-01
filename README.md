@@ -113,7 +113,7 @@ Step 2: Choose Audio Quality / Bitrate
 |---|---|
 | 📱 **High-Reliability Android Profile** | Emulates standard Android InnerTube API client headers (Google Pixel 8 Pro, Galaxy S24 Ultra, OnePlus 12) for high request reliability without requiring browser sessions. |
 | ⚡ **4-in-1 Transcoding Engine** | Downloads raw audio **only once** and transcodes into `320k`, `256k`, `192k`, and `128k` locally via FFmpeg. Eliminates 75% of bandwidth and avoids rate limits. |
-| 🖼️ **1:1 Square Album Artwork** | Built-in Pillow crop pipeline transforms 16:9 video thumbnails into clean, high-resolution 1:1 square cover art (up to 1200x1200px) with ID3v2.3 tags. |
+| 🖼️ **1:1 Square Album Artwork** | Looks up release artwork and song credits in the YouTube Music catalog. Unmatched songs keep text tags without a video thumbnail. |
 | 🍪 **Multi-Browser & Cookie Fallback** | Easily switch between **Firefox**, **Chrome**, **Edge**, **Brave**, or custom Netscape `cookies.txt` for personal unlisted or private playlists. |
 | 🛡️ **Node.js Signature Engine** | Integrates local Node.js runtime to execute open-source client challenge verification scripts locally. |
 | 🎧 **Full Codec Support** | Native stream copy and transcoding to **MP3** (320k), **M4A / AAC**, **FLAC** (Lossless), and **OPUS** (~141k high-efficiency). |
@@ -201,10 +201,15 @@ python main.py "https://music.youtube.com/watch?v=YOUR_OWN_TRACK_ID" -f flac
 python main.py "https://music.youtube.com/watch?v=YOUR_OWN_TRACK_ID" -f opus
 ```
 
-### 4. Batch Download Entire Playlists or Albums
+### 4. Download a Playlist or Album
+
+Paste a playlist link in interactive mode or run the command below. Each song goes in the same playlist-named folder, numbered in order. The cover and song details are embedded in the audio file. No separate picture files are saved.
+
 ```powershell
-python main.py "https://music.youtube.com/playlist?list=YOUR_PLAYLIST_ID" --batch -f mp3 -q 320k
+python main.py "https://music.youtube.com/playlist?list=YOUR_PLAYLIST_ID"
 ```
+
+Run the same playlist link again to download only missing songs at the selected format and bitrate. Existing songs stay in place. Add `--apple-music` to also [put the playlist in Apple Music or iTunes and on your iPhone](docs/USAGE.md#apple-music-itunes-and-iphone). Add `--lyrics` to send song titles and artists to LRCLIB and embed matching plain lyrics, including on previously downloaded songs. Both integrations are optional. See [playlist updates and lyrics](docs/USAGE.md#updating-a-playlist).
 
 ### 5. Inspect Stream Formats (`-F`)
 ```powershell
@@ -308,7 +313,8 @@ youtube-music-downloader/
     ├── core/                      # Core Business Logic Layer
     │   ├── __init__.py
     │   ├── downloader.py          # YtMusicDownloader engine & transcode pipeline
-    │   ├── metadata.py            # 1:1 Square album art crop & ID3v2.3 tagger
+    │   ├── catalog.py             # Song credits and release artwork matching
+    │   ├── metadata.py            # Embedded music tags and cover verification
     │   └── device_profiler.py     # Android InnerTube mobile device spoofing
     ├── ui/                        # User Interface Layer
     │   ├── __init__.py
@@ -392,7 +398,7 @@ If you found this tool useful, give it a ⭐️ on [GitHub](https://github.com/d
 > Tip: Use --multi-quality for a 4-in-1 download that generates 320k, 256k, 192k and 128k files at once.
 > Tip: Use --qualities to set custom comma-separated bitrates for a multi-quality download (default 320k,256k,192k,128k).
 > Tip: Use --naming-style to pick filename styling: 'clean' (Artist-Title-320kbps.mp3) or 'formal' (Artist - Title (320kbps).mp3).
-> Tip: Use --batch to download an entire playlist or album instead of only a single track.
+> Tip: Playlist links are detected automatically. Use --batch to include a playlist or radio mix linked from a song.
 > Tip: Run with --interactive (or with no arguments) to open the interactive REPL dashboard.
 > Tip: Use --output to choose the directory where downloaded files are saved.
 > Tip: For your private or unlisted playlists, authenticate with a browser session — e.g. `python main.py "URL" --browser firefox` (Chrome and Edge also work).
@@ -400,6 +406,6 @@ If you found this tool useful, give it a ⭐️ on [GitHub](https://github.com/d
 > Tip: On Android Termux, the tool automatically detects your phone storage (`/sdcard/Download` or `~/storage/downloads`), so downloaded songs appear in your music player without manual file transfers.
 > Tip: Pressing `Ctrl + C` cancels gracefully — it cleanly removes `.part` and `.ytdl` temp files and exits immediately with zero tracebacks.
 > Tip: By default no browser session is needed — the tool emulates Android InnerTube client headers (Google Pixel 8 Pro, Galaxy S24 Ultra, OnePlus 12) for high request reliability.
-> Tip: Cover art is cropped to a clean 1:1 square (up to 1200x1200px) and embedded as ID3v2.3 tags, so album art displays correctly in music players.
+> Tip: The downloader embeds available square release artwork directly in each song. Run the same playlist again to repair older video tags without downloading the audio again.
 > Tip: If you hit `HTTP Error 403: Forbidden`, switch to the default Android phone emulation (`--auth-mode android`) — the desktop web bot-check is the usual trigger.
 > Tip: Install or upgrade from PyPI in one command with `pip install --upgrade dus-yt-music-dl` — it works on Windows, macOS, Linux, and Android Termux.

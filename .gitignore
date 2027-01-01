@@ -110,3 +110,7 @@ ehthumbs.db
 ehthumbs_vista.db
 Thumbs.db
 Desktop.ini
+
+# Local playlist settings and per-output Music bindings
+.yt-music-dl.local
+.yt-music-playlists.json

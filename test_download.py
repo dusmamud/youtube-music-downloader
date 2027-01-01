@@ -1,4 +1,3 @@
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -7,18 +6,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config
-from utils import check_dependencies, cleanup_test_files
 from downloader import YtMusicDownloader
 from main import create_parser
+from utils import check_dependencies, cleanup_test_files
 
 
 class TestYtMusicDownloader(unittest.TestCase):
-    def setUp(self):
+    """Exercise the root-level compatibility modules and CLI."""
+
+    def setUp(self) -> None:
+        """Create a scratch directory for this test."""
         self.test_dir = Path(config.OUTPUT_DIR) / "test_scratch"
         self.test_dir.mkdir(parents=True, exist_ok=True)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         # Ensure cleanup function is called and removes test scratch dir
+        """Remove generated test files and the empty scratch directory."""
         cleanup_test_files(self.test_dir)
         if self.test_dir.exists():
             try:
@@ -26,23 +29,28 @@ class TestYtMusicDownloader(unittest.TestCase):
             except Exception:
                 pass
 
-    def test_dependencies(self):
+    def test_dependencies(self) -> None:
         """Verify yt-dlp, ffmpeg, and node.js availability."""
-        self.assertTrue(check_dependencies(), "Required dependencies must be installed and on PATH.")
+        self.assertTrue(
+            check_dependencies(), "Required dependencies must be installed and on PATH."
+        )
 
-    def test_backward_compatibility_bridges(self):
+    def test_backward_compatibility_bridges(self) -> None:
         """Verify root imports match yt_music_dl package exports."""
         import yt_music_dl
         import yt_music_dl.config
+
         self.assertEqual(config.DEFAULT_AUTH_MODE, yt_music_dl.config.DEFAULT_AUTH_MODE)
         self.assertIs(YtMusicDownloader, yt_music_dl.YtMusicDownloader)
 
-    def test_cli_parser(self):
+    def test_cli_parser(self) -> None:
         """Test argument parsing for all required flags."""
         parser = create_parser()
 
         # Format & quality test
-        args = parser.parse_args(["https://music.youtube.com/watch?v=sample", "--format", "flac", "--quality", "best"])
+        args = parser.parse_args(
+            ["https://music.youtube.com/watch?v=sample", "--format", "flac", "--quality", "best"]
+        )
         self.assertEqual(args.format, "flac")
         self.assertEqual(args.quality, "best")
         self.assertFalse(args.dry_run)
@@ -53,21 +61,30 @@ class TestYtMusicDownloader(unittest.TestCase):
         self.assertTrue(args_lf.list_formats)
 
         # Batch flag test
-        args_batch = parser.parse_args(["https://music.youtube.com/playlist?list=sample", "--batch"])
+        args_batch = parser.parse_args(
+            ["https://music.youtube.com/playlist?list=sample", "--batch"]
+        )
         self.assertTrue(args_batch.batch)
 
         # Multi-quality flag test
-        args_mq = parser.parse_args(["https://music.youtube.com/watch?v=sample", "-m", "--naming-style", "formal"])
+        args_mq = parser.parse_args(
+            ["https://music.youtube.com/watch?v=sample", "-m", "--naming-style", "formal"]
+        )
         self.assertTrue(args_mq.multi_quality)
         self.assertEqual(args_mq.naming_style, "formal")
 
         # Android & Auth flags test
-        args_auth = parser.parse_args([
-            "https://music.youtube.com/watch?v=sample",
-            "--browser", "chrome",
-            "--client", "android,ios",
-            "--cookies", "my_cookies.txt",
-        ])
+        args_auth = parser.parse_args(
+            [
+                "https://music.youtube.com/watch?v=sample",
+                "--browser",
+                "chrome",
+                "--client",
+                "android,ios",
+                "--cookies",
+                "my_cookies.txt",
+            ]
+        )
         self.assertEqual(args_auth.browser, "chrome")
         self.assertEqual(args_auth.client, "android,ios")
         self.assertEqual(args_auth.cookies, "my_cookies.txt")
@@ -76,25 +93,31 @@ class TestYtMusicDownloader(unittest.TestCase):
         args_dry = parser.parse_args(["https://music.youtube.com/watch?v=sample", "--dry-run"])
         self.assertTrue(args_dry.dry_run)
 
-    def test_filename_formatting(self):
+    def test_filename_formatting(self) -> None:
         """Test clean vs formal filename generation."""
         from utils import format_filename
-        clean = format_filename("Wahed, Srabony", "Shona Phaki", "320k", "mp3", naming_style="clean")
+
+        clean = format_filename(
+            "Wahed, Srabony", "Shona Phaki", "320k", "mp3", naming_style="clean"
+        )
         self.assertEqual(clean, "Wahed-Srabony-Shona-Phaki-320kbps.mp3")
 
-        formal = format_filename("Wahed, Srabony", "Shona Phaki", "320k", "mp3", naming_style="formal")
+        formal = format_filename(
+            "Wahed, Srabony", "Shona Phaki", "320k", "mp3", naming_style="formal"
+        )
         self.assertEqual(formal, "Wahed, Srabony - Shona Phaki (320kbps).mp3")
 
-    def test_android_device_generation(self):
+    def test_android_device_generation(self) -> None:
         """Test random Android device profile generation."""
         from utils import get_random_android_device
+
         device = get_random_android_device()
         self.assertIn("brand", device)
         self.assertIn("model", device)
         self.assertIn("user_agent", device)
         self.assertIn("Android", device["user_agent"])
 
-    def test_downloader_options(self):
+    def test_downloader_options(self) -> None:
         """Test yt-dlp options generation with Android emulation, postprocessors and cookies."""
         # 1. Default Android Emulation Mode (Cookie-free)
         dl_android = YtMusicDownloader(
@@ -125,8 +148,12 @@ class TestYtMusicDownloader(unittest.TestCase):
         opts_cookies = dl_cookies._build_ydl_opts()
         self.assertFalse(opts_cookies["simulate"])
         self.assertEqual(opts_cookies["cookiesfrombrowser"], ("firefox",))
-        self.assertTrue(any(pp["key"] == "FFmpegExtractAudio" for pp in opts_cookies["postprocessors"]))
-        self.assertTrue(any(pp["key"] == "FFmpegMetadata" for pp in opts_cookies["postprocessors"]))
+        self.assertTrue(
+            any(pp["key"] == "FFmpegExtractAudio" for pp in opts_cookies["postprocessors"])
+        )
+        # TrackOutputPP writes selected music fields after conversion. Copying
+        # the full video description here would reintroduce unwanted tags.
+        self.assertNotIn("FFmpegMetadata", [pp["key"] for pp in opts_cookies["postprocessors"]])
 
         # 3. Cookiefile Mode
         dl_cfile = YtMusicDownloader(
@@ -138,7 +165,7 @@ class TestYtMusicDownloader(unittest.TestCase):
         opts_cfile = dl_cfile._build_ydl_opts()
         self.assertEqual(opts_cfile.get("cookiefile"), "cookies.txt")
 
-    def test_dry_run_simulation(self):
+    def test_dry_run_simulation(self) -> None:
         """
         Verify that dry-run extraction completes without saving any media files to disk
         using default cookie-free Android emulation.
@@ -152,15 +179,19 @@ class TestYtMusicDownloader(unittest.TestCase):
         )
         test_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         success = dl.download(test_url)
-        self.assertTrue(success, "Dry run download simulation with Android emulation should succeed.")
+        self.assertTrue(
+            success, "Dry run download simulation with Android emulation should succeed."
+        )
 
         # Confirm no media files were written
         audio_files = list(self.test_dir.glob("*.mp3")) + list(self.test_dir.glob("*.part"))
-        self.assertEqual(len(audio_files), 0, "No audio or part files should be created during dry-run.")
+        self.assertEqual(
+            len(audio_files), 0, "No audio or part files should be created during dry-run."
+        )
 
-    def test_cleanup_removes_artifacts(self):
+    def test_cleanup_removes_artifacts(self) -> None:
         """
-        Create dummy artifacts (.part, .ytdl, test_audio.mp3) and verify cleanup_test_files removes them all.
+        Check that cleanup removes all temporary files and marked test artifacts.
         """
         dummy_files = [
             self.test_dir / "sample_track.mp3.part",
@@ -179,7 +210,9 @@ class TestYtMusicDownloader(unittest.TestCase):
 
         # Verify all dummy files are removed
         remaining = list(self.test_dir.glob("*"))
-        self.assertEqual(len(remaining), 0, "All test artifacts must be removed by cleanup_test_files().")
+        self.assertEqual(
+            len(remaining), 0, "All test artifacts must be removed by cleanup_test_files()."
+        )
 
 
 if __name__ == "__main__":

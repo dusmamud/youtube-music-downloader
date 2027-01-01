@@ -6,6 +6,17 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_DIR.parent
 
 
+def _local_features() -> set[str]:
+    """Optional preferences for an editable checkout, never read from a download folder."""
+    settings = PROJECT_ROOT / ".yt-music-dl.local"
+    if not (PROJECT_ROOT / "pyproject.toml").is_file() or not settings.is_file():
+        return set()
+    return set(settings.read_text(encoding="utf-8").splitlines())
+
+
+LOCAL_FEATURES = _local_features()
+
+
 def is_termux_environment() -> bool:
     """Detects if the application is running inside an Android Termux environment."""
     if os.getenv("TERMUX_VERSION"):
@@ -18,63 +29,36 @@ def is_termux_environment() -> bool:
     return False
 
 
+def _termux_download_dir(cwd: Path) -> Path:
+    """Prefer writable shared storage when running from the Termux home directory."""
+    candidates = [
+        Path("/storage/emulated/0/Download"),
+        Path("/sdcard/Download"),
+        (Path.home() / "storage" / "downloads").resolve(),
+        (Path.home() / "storage" / "shared" / "Download").resolve(),
+    ]
+    for candidate in candidates:
+        if candidate.exists() and os.access(candidate, os.W_OK):
+            return candidate
+    return cwd / "downloads"
+
+
 def get_default_download_dir() -> Path:
-    """
-    Intelligently detects the most suitable download directory:
-    1. If user passed custom env var YT_DOWNLOAD_DIR, use it.
-    2. If user is in a custom working directory (NOT Termux home ~):
-       - If CWD is already a Download/Music folder (e.g. ~/storage/downloads or /sdcard/Music), use CWD.
-       - Otherwise (e.g. E:\dusmamud), use CWD / "downloads".
-    3. If user is in Termux home (~):
-       - Route directly to phone's canonical shared storage (/storage/emulated/0/Download or /sdcard/Download)
-         so files are public and visible in native music players.
-    """
+    """Honor the environment override, then choose a location for the current directory."""
     env_dir = os.getenv("YT_DOWNLOAD_DIR")
     if env_dir:
         return Path(env_dir).expanduser().resolve()
 
     cwd = Path.cwd().resolve()
-
-    # If inside Termux environment
     if is_termux_environment():
-        termux_home = Path.home().resolve()
-        
-        # Check if user has navigated to a specific folder outside of Termux private ~ home
-        # e.g., cd ~/storage/downloads, cd /sdcard/Music, cd /storage/emulated/0/Download
-        is_in_termux_home = (cwd == termux_home or str(cwd).startswith(str(termux_home / ".cache")))
-        
-        if not is_in_termux_home:
-            # User specifically chose this working directory!
-            # If current directory is already a Download/Music folder, save directly in it
-            if cwd.name.lower() in ("download", "downloads", "music"):
-                return cwd
-            return cwd / "downloads"
-
-        # User is at Termux home root (~)
-        # Auto-route to real Android public storage so files appear in phone's Music player
-        canonical_candidates = [
-            Path("/storage/emulated/0/Download"),
-            Path("/sdcard/Download"),
-            (Path.home() / "storage" / "downloads").resolve(),
-            (Path.home() / "storage" / "shared" / "Download").resolve(),
-        ]
-        for candidate in canonical_candidates:
-            if candidate.exists() and os.access(candidate, os.W_OK):
-                return candidate
-
-        # If shared storage not granted, fallback to CWD / downloads
-        return cwd / "downloads"
-
-    # Standard Desktop / PC (Windows, macOS, Linux)
-    # If in cloned source repo root, use repo downloads
-    if (PROJECT_ROOT / "pyproject.toml").exists() and cwd == PROJECT_ROOT.resolve():
+        home = Path.home().resolve()
+        if cwd == home or str(cwd).startswith(str(home / ".cache")):
+            return _termux_download_dir(cwd)
+    elif (PROJECT_ROOT / "pyproject.toml").exists() and cwd == PROJECT_ROOT.resolve():
         return PROJECT_ROOT / "downloads"
 
-    # If current directory is already named 'downloads' or 'download', save directly in it
     if cwd.name.lower() in ("download", "downloads", "music"):
         return cwd
-
-    # In any other folder (e.g. E:\dusmamud), create a downloads subfolder
     return cwd / "downloads"
 
 
@@ -82,7 +66,7 @@ DEFAULT_DOWNLOAD_DIR = get_default_download_dir()
 OUTPUT_DIR = str(DEFAULT_DOWNLOAD_DIR)
 
 
-def set_output_dir(custom_path: str):
+def set_output_dir(custom_path: str) -> None:
     """Dynamically updates the active output directory."""
     global OUTPUT_DIR
     if custom_path:
@@ -90,12 +74,15 @@ def set_output_dir(custom_path: str):
         resolved = Path(custom_path).expanduser()
         OUTPUT_DIR = str(resolved)
 
+
 # Browser & Auth Modes
-# Modes: 'android' (Cookie-free mobile phone emulation, default), 'browser' (load from browser), 'cookiefile', 'none'
+# The default Android mode does not use browser cookies.
 DEFAULT_AUTH_MODE = "android"
 DEFAULT_BROWSER = "firefox"
 SUPPORTED_BROWSERS = ["firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium"]
 DEFAULT_PLAYER_CLIENTS = ["android", "ios"]
+# Used without phone headers when YouTube offers those clients no audio.
+FALLBACK_PLAYER_CLIENTS = ["web_music", "default"]
 
 # Android Device Emulation Pool
 # Realistic modern Android smartphone profiles rotated per session
@@ -103,27 +90,47 @@ ANDROID_DEVICE_PROFILES = [
     {
         "brand": "Google",
         "model": "Pixel 8 Pro",
-        "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro Build/UD1A.231105.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36",
+        "user_agent": (
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro Build/UD1A.231105.004; "
+            "wv) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36"
+        ),
     },
     {
         "brand": "Samsung",
         "model": "Galaxy S24 Ultra",
-        "user_agent": "Mozilla/5.0 (Linux; Android 14; SM-S928B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36",
+        "user_agent": (
+            "Mozilla/5.0 (Linux; Android 14; SM-S928B Build/UP1A.231005.007; wv) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 "
+            "Chrome/127.0.6533.103 Mobile Safari/537.36"
+        ),
     },
     {
         "brand": "OnePlus",
         "model": "OnePlus 12",
-        "user_agent": "Mozilla/5.0 (Linux; Android 14; CPH2583 Build/UKQ1.230924.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.122 Mobile Safari/537.36",
+        "user_agent": (
+            "Mozilla/5.0 (Linux; Android 14; CPH2583 Build/UKQ1.230924.001; wv) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 "
+            "Chrome/126.0.6478.122 Mobile Safari/537.36"
+        ),
     },
     {
         "brand": "Xiaomi",
         "model": "Xiaomi 14 Pro",
-        "user_agent": "Mozilla/5.0 (Linux; Android 14; 23116PN5BC Build/UKQ1.230804.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.88 Mobile Safari/537.36",
+        "user_agent": (
+            "Mozilla/5.0 (Linux; Android 14; 23116PN5BC Build/UKQ1.230804.001; "
+            "wv) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Version/4.0 Chrome/128.0.6613.88 Mobile Safari/537.36"
+        ),
     },
     {
         "brand": "Nothing",
         "model": "Nothing Phone (2)",
-        "user_agent": "Mozilla/5.0 (Linux; Android 14; A065 Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/125.0.6422.165 Mobile Safari/537.36",
+        "user_agent": (
+            "Mozilla/5.0 (Linux; Android 14; A065 Build/UP1A.231005.007; wv) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 "
+            "Chrome/125.0.6422.165 Mobile Safari/537.36"
+        ),
     },
 ]
 

@@ -1,12 +1,12 @@
 """
 YouTube Music Studio Pro
-High-performance audio downloader with Android phone emulation, 1:1 album art, and multi-bitrate transcoding.
+Audio downloader with Android phone emulation, square artwork and multiple bitrates.
 """
 
-from yt_music_dl.version import __version__
+from yt_music_dl.cli import main
 from yt_music_dl.core.downloader import YtMusicDownloader
 from yt_music_dl.ui.interactive import run_interactive_session
-from yt_music_dl.cli import main
+from yt_music_dl.version import __version__
 
 __all__ = [
     "YtMusicDownloader",

@@ -1,4 +1,5 @@
 yt-dlp>=2024.8.6
+ytmusicapi>=1.12.3,<2
 rich>=13.7.0
 mutagen>=1.47.0
 Pillow>=10.0.0

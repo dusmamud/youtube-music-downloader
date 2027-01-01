@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- **Incremental playlists**: Running a playlist link again downloads only missing songs, in one numbered folder.
+- **Apple Music and iTunes**: `--apple-music` creates or updates the playlist in Music on macOS or iTunes on Windows.
+- **FLAC and Opus for Apple**: Converted automatically to Apple Lossless or AAC for the import. Originals stay unchanged.
+- **Automatic fallback**: On Linux, or when Music or iTunes is unavailable, a folder with an `.m3u8` playlist is prepared for manual import.
+- **Client fallback**: Single songs switch to the standard YouTube clients when the phone clients get no audio.
+- **iPhone steps**: Shown after each import and documented in the usage guide.
+- **Plain lyrics**: `--lyrics` embeds matching lyrics from LRCLIB.
+
+### Changed
+- Song credits and covers come from the music catalog, never from video frames.
+- New downloads without an exact cover match use another edition of the same song, then the artist's picture.
+
+---
+
 ## [1.1.0] - 2026-09-12
 
 ### Added

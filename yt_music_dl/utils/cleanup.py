@@ -1,12 +1,23 @@
 import shutil
 from pathlib import Path
-from typing import Union, Optional
+from typing import Optional, Union
 
 from yt_music_dl import config
 from yt_music_dl.utils.system import log_warning
 
 
-def cleanup_test_files(target_dir: Optional[Union[str, Path]] = None, pattern_prefix: Optional[str] = None) -> int:
+def _is_test_artifact(path: Path, pattern_prefix: str | None) -> bool:
+    """Match unfinished files, explicit name fragments and known test filenames."""
+    if path.suffix.lower() in (".part", ".ytdl", ".temp", ".tmp"):
+        return True
+    if pattern_prefix and pattern_prefix.lower() in path.name.lower():
+        return True
+    return any(marker in path.name for marker in ("[TEST]", "test_sample", "test_audio"))
+
+
+def cleanup_test_files(
+    target_dir: Optional[Union[str, Path]] = None, pattern_prefix: Optional[str] = None
+) -> int:
     """
     Cleans up temporary test audio files, .part, .ytdl, and cache directories.
     Prints '[CLEANUP] All test files removed' upon completion.
@@ -19,18 +30,7 @@ def cleanup_test_files(target_dir: Optional[Union[str, Path]] = None, pattern_pr
             if not file.is_file():
                 continue
 
-            name = file.name
-            should_remove = False
-
-            # Check incomplete extensions
-            if file.suffix.lower() in [".part", ".ytdl", ".temp", ".tmp"]:
-                should_remove = True
-            elif pattern_prefix and pattern_prefix.lower() in name.lower():
-                should_remove = True
-            elif "[TEST]" in name or "test_sample" in name or "test_audio" in name:
-                should_remove = True
-
-            if should_remove:
+            if _is_test_artifact(file, pattern_prefix):
                 try:
                     file.unlink(missing_ok=True)
                     removed_count += 1
